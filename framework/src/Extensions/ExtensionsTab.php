@@ -17,14 +17,18 @@ use CodeOn\Framework\Plugin\HubRegistry;
  * so a fresh install of any premium micro-plugin still has a
  * "Browse plugins" landing page.
  *
- * The card grid + "Unlock" modal HTML is rendered server-side; the
- * accompanying JS (`assets/js/codeon-extensions.js`) takes over to
- * drive the AJAX install flow handled by
- * {@see InstallController}.
+ * The card grid is rendered server-side. The install controls
+ * ("Install free", "Unlock" + license-key modal) come from
+ * {@see InstallActions}; its JS (`assets/js/codeon-extensions-install.js`)
+ * drives the AJAX install flow handled by {@see InstallController}.
+ * Without those classes (a WordPress.org build) the cards link out.
  */
 class ExtensionsTab extends Tab
 {
     public const SLUG = 'extensions';
+
+    /** Nonce action of the toolbar's Refresh link (checked in HubRegistry::renderDefaultExtensions). */
+    public const REFRESH_NONCE = 'codeon_catalog_refresh';
 
     /** @var array<string,string> Pluginfile → new_version, populated in render(). */
     private array $updatesByFile = [];
@@ -42,6 +46,17 @@ class ExtensionsTab extends Tab
         return self::SLUG;
     }
 
+    /**
+     * Whether this copy of the framework can install plugins itself
+     * (license key, codeon.ge download). A WordPress.org build leaves
+     * {@see InstallActions} and {@see InstallController} out, so the
+     * tab shows plain links instead.
+     */
+    public static function canInstall(): bool
+    {
+        return class_exists(InstallActions::class) && class_exists(InstallController::class);
+    }
+
     public function label(): string
     {
         return __('Extensions', 'codeon-framework');
@@ -49,6 +64,14 @@ class ExtensionsTab extends Tab
 
     public function render(string $nonceAction): void
     {
+        if (!CatalogClient::mayContact() && $this->client->cached() === null) {
+            echo '<div class="codeon-extensions">';
+            $this->renderToolbar(false, false);
+            $this->renderConsent();
+            echo '</div>';
+            return;
+        }
+
         $catalog = $this->client->fetch();
         $stale   = $catalog === null;
 
@@ -125,33 +148,69 @@ class ExtensionsTab extends Tab
         }
         if ($sections['locked'] !== []) {
             $this->renderSection(
-                __('Available to unlock', 'codeon-framework'),
+                self::canInstall()
+                    ? __('Available to unlock', 'codeon-framework')
+                    : __('Paid plugins', 'codeon-framework'),
                 $sections['locked'],
                 'locked'
             );
         }
 
-        $this->renderModal();
+        if (self::canInstall()) {
+            InstallActions::renderModal();
+        }
         echo '</div>';
     }
 
-    private function renderToolbar(bool $stale): void
+    /**
+     * Links-only copies ask before contacting codeon.ge. The button is
+     * the same nonce-signed link as Refresh; following it records the
+     * consent (HubRegistry::renderDefaultExtensions).
+     */
+    private function renderConsent(): void
+    {
+        echo '<div class="codeon-extensions-consent">';
+        echo '<p>' . esc_html__(
+            'The list of CodeOn plugins loads from codeon.ge. No information about your site is sent.',
+            'codeon-framework'
+        ) . '</p>';
+        printf(
+            '<a class="button button-primary" href="%s">%s</a>',
+            esc_url(self::refreshUrl()),
+            esc_html__('Show CodeOn plugins', 'codeon-framework')
+        );
+        echo '</div>';
+    }
+
+    /** The nonce-signed Refresh / "Show CodeOn plugins" link. */
+    public static function refreshUrl(): string
+    {
+        return wp_nonce_url(add_query_arg('codeon_refresh', '1'), self::REFRESH_NONCE);
+    }
+
+    private function renderToolbar(bool $stale, bool $withRefresh = true): void
     {
         echo '<div class="codeon-extensions-toolbar">';
         echo '<h2 class="codeon-extensions-title">' .
             esc_html__('CodeOn Plugins', 'codeon-framework') .
             '</h2>';
-        echo '<p class="codeon-extensions-sub">' .
-            esc_html__(
-                'Install free CodeOn plugins in one click, or unlock paid ones with your license key.',
+        $subtitle = self::canInstall()
+            ? InstallActions::toolbarText()
+            : __(
+                'Every CodeOn plugin. Free ones install from WordPress.org; paid ones are sold on codeon.ge.',
                 'codeon-framework'
-            ) .
-            '</p>';
+            );
+        echo '<p class="codeon-extensions-sub">' . esc_html($subtitle) . '</p>';
+        if (!$withRefresh) {
+            echo '</div>';
+            return;
+        }
         $refreshLabel = $stale
             ? __('Retry', 'codeon-framework')
             : __('Refresh', 'codeon-framework');
         printf(
-            '<button type="button" class="button button-secondary codeon-extensions-refresh">%s</button>',
+            '<button type="button" class="button button-secondary codeon-extensions-refresh" data-refresh-url="%s">%s</button>',
+            esc_url(self::refreshUrl()),
             esc_html($refreshLabel)
         );
         echo '</div>';
@@ -260,35 +319,23 @@ class ExtensionsTab extends Tab
             );
             $this->renderVersionPill($pluginFile);
         } elseif ($bucket === 'free') {
-            // Free — one click installs from codeon.ge, no key.
+            if (self::canInstall()) {
+                InstallActions::renderFreeButton($plugin);
+            } else {
+                $this->renderFreeLinks($plugin);
+            }
+        } elseif (self::canInstall()) {
+            InstallActions::renderUnlockButton($plugin);
+        } elseif ($plugin->productUrl !== '') {
+            // Links only: paid plugins are bought and downloaded on codeon.ge.
             printf(
-                '<button type="button" class="button button-primary codeon-extension-install-free" data-nonce="%s" data-busy="%s" data-network-error="%s">%s</button>',
-                esc_attr(wp_create_nonce(InstallController::NONCE_ACTION)),
-                esc_attr__('Installing…', 'codeon-framework'),
-                esc_attr__('Network error. Try again.', 'codeon-framework'),
-                esc_html__('Install free', 'codeon-framework')
+                '<a class="button button-primary" href="%s" target="_blank" rel="noopener">%s</a>',
+                esc_url($plugin->productUrl),
+                esc_html__('Get a license', 'codeon-framework')
             );
-            if ($plugin->productUrl !== '') {
-                printf(
-                    '<a class="codeon-extension-buy" href="%s" target="_blank" rel="noopener">%s</a>',
-                    esc_url($plugin->productUrl),
-                    esc_html__('Details →', 'codeon-framework')
-                );
-            }
-        } else {
-            // Locked — primary CTA opens the modal.
-            echo '<button type="button" class="button button-primary codeon-extension-unlock">' .
-                esc_html__('Unlock', 'codeon-framework') . '</button>';
-            if ($plugin->productUrl !== '') {
-                printf(
-                    '<a class="codeon-extension-buy" href="%s" target="_blank" rel="noopener">%s</a>',
-                    esc_url($plugin->productUrl),
-                    esc_html__('Get a license →', 'codeon-framework')
-                );
-            }
         }
         echo '</footer>';
-        if ($bucket === 'free') {
+        if ($bucket === 'free' && self::canInstall()) {
             echo '<p class="codeon-extension-error" role="alert" hidden></p>';
         }
     }
@@ -342,29 +389,39 @@ class ExtensionsTab extends Tab
         );
     }
 
-    private function renderModal(): void
+    /**
+     * Links-only free card: WordPress installs it from WordPress.org
+     * when the catalog says it is listed there; otherwise link to its
+     * page on codeon.ge.
+     */
+    private function renderFreeLinks(CatalogPlugin $plugin): void
     {
-        $nonce = wp_create_nonce(InstallController::NONCE_ACTION);
-        ?>
-        <div class="codeon-modal" id="codeon-install-modal" hidden role="dialog" aria-modal="true">
-            <div class="codeon-modal-card">
-                <header>
-                    <h3 class="codeon-modal-title"></h3>
-                    <button type="button" class="codeon-modal-close" aria-label="<?php esc_attr_e('Close', 'codeon-framework'); ?>">×</button>
-                </header>
-                <p class="codeon-modal-body"><?php esc_html_e('Paste the license key for this plugin. We download a watermarked copy from codeon.ge and install it on this site.', 'codeon-framework'); ?></p>
-                <label class="codeon-modal-field">
-                    <span><?php esc_html_e('License key', 'codeon-framework'); ?></span>
-                    <input type="text" class="codeon-modal-key" autocomplete="off" spellcheck="false" placeholder="SMS-XXXX-XXXX-XXXX-XXXX" />
-                </label>
-                <p class="codeon-modal-error" hidden></p>
-                <footer>
-                    <button type="button" class="button codeon-modal-cancel"><?php esc_html_e('Cancel', 'codeon-framework'); ?></button>
-                    <button type="button" class="button button-primary codeon-modal-submit" data-nonce="<?php echo esc_attr($nonce); ?>"><?php esc_html_e('Install plugin', 'codeon-framework'); ?></button>
-                </footer>
-            </div>
-        </div>
-        <?php
+        if ($plugin->wporg && $plugin->pluginSlug !== '' && current_user_can('install_plugins')) {
+            $installUrl = wp_nonce_url(
+                self_admin_url('update.php?action=install-plugin&plugin=' . rawurlencode($plugin->pluginSlug)),
+                'install-plugin_' . $plugin->pluginSlug
+            );
+            printf(
+                '<a class="button button-primary" href="%s">%s</a>',
+                esc_url($installUrl),
+                esc_html__('Install free', 'codeon-framework')
+            );
+            if ($plugin->productUrl !== '') {
+                printf(
+                    '<a class="codeon-extension-buy" href="%s" target="_blank" rel="noopener">%s</a>',
+                    esc_url($plugin->productUrl),
+                    esc_html__('Details →', 'codeon-framework')
+                );
+            }
+            return;
+        }
+        if ($plugin->productUrl !== '') {
+            printf(
+                '<a class="button button-primary" href="%s" target="_blank" rel="noopener">%s</a>',
+                esc_url($plugin->productUrl),
+                esc_html__('Details', 'codeon-framework')
+            );
+        }
     }
 
     /**

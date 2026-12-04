@@ -11,7 +11,7 @@ if (!defined('CODEON_SHIPPING_RULES_DELETE_DATA') || !CODEON_SHIPPING_RULES_DELE
     return;
 }
 
-$clean = static function (): void {
+$codeon_sr_clean = static function (): void {
     global $wpdb;
     $pattern = $wpdb->esc_like('codeon_sr_') . '%';
     $options = $wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $pattern));
@@ -25,16 +25,16 @@ $clean = static function (): void {
 };
 
 if (is_multisite()) {
-    $offset = 0;
+    $codeon_sr_offset = 0;
     do {
-        $sites = get_sites(['fields' => 'ids', 'number' => 100, 'offset' => $offset]);
-        foreach ($sites as $site) {
-            switch_to_blog((int) $site);
-            $clean();
+        $codeon_sr_sites = get_sites(['fields' => 'ids', 'number' => 100, 'offset' => $codeon_sr_offset]);
+        foreach ($codeon_sr_sites as $codeon_sr_site) {
+            switch_to_blog((int) $codeon_sr_site);
+            $codeon_sr_clean();
             restore_current_blog();
         }
-        $offset += count($sites);
-    } while (count($sites) === 100);
+        $codeon_sr_offset += count($codeon_sr_sites);
+    } while (count($codeon_sr_sites) === 100);
 } else {
-    $clean();
+    $codeon_sr_clean();
 }

@@ -14,7 +14,7 @@ final class TierCsv
             throw new \InvalidArgumentException(__('Add at least one pricing tier before exporting to CSV.', 'codeon-shipping-rules'));
         }
 
-        // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations -- CSV is processed through a temporary PHP stream with no caller-controlled path.
+        // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- CSV is processed through a temporary PHP stream (php://temp) with no caller-controlled path; WP_Filesystem has no stream API.
         $file = fopen('php://temp', 'w+b');
         try {
             fputcsv($file, ['title', 'label', 'condition', 'operator', 'min', 'max', 'min_exclusive', 'max_exclusive', 'values', 'field', 'base', 'action', 'scope'], ',', '"', '');
@@ -49,7 +49,7 @@ final class TierCsv
             return (string) stream_get_contents($file);
         } finally {
             fclose($file);
-            // phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations
+            // phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose
         }
     }
 

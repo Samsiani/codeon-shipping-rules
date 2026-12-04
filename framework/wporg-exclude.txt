@@ -1,0 +1,25 @@
+# Framework files left out of WordPress.org builds of free CodeOn plugins
+# (read by bin/wporg-build.php). Paths are relative to the framework root;
+# a trailing slash means the whole directory.
+#
+# Everything listed is paid-plugin plumbing that the WordPress.org plugin
+# directory does not allow: license keys, updates from codeon.ge, installing
+# plugins from codeon.ge, build watermarks, plus the payment-gateway code
+# free plugins never use. The Extensions tab falls back to plain links when
+# InstallActions / InstallController are missing.
+#
+# Adding paid-only code to the framework? List it here too.
+
+src/License/
+src/Updates/
+src/Watermark/
+src/WooCommerce/
+src/Admin/LicenseTab.php
+src/Extensions/InstallActions.php
+src/Extensions/InstallController.php
+src/Http/RsaCallbackSignature.php
+assets/js/codeon-extensions-install.js
+assets/js/codeon-estimator.js
+assets/js/codeon-product-calculator.js
+assets/css/codeon-estimator.css
+assets/css/codeon-product-calculator.css

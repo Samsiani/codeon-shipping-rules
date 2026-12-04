@@ -17,9 +17,6 @@ if version != runtime_version or version != stable_tag:
     raise SystemExit('Plugin header, runtime constant and readme version must agree.')
 if len(sys.argv) > 2 and sys.argv[2] != f'v{version}':
     raise SystemExit('Release tag does not match the plugin version.')
-update_uri = re.search(r'^ \* Update URI: (.+)$', bootstrap, re.M)[1].rstrip('/')
-if update_uri != re.search(r"define\('CODEON_SHIPPING_RULES_UPDATE_URI', '([^']+)'\);", bootstrap)[1].rstrip('/'):
-    raise SystemExit('The Update URI header and runtime constant must agree.')
 destination = Path(sys.argv[1] if len(sys.argv) > 1 else root / 'dist')
 destination.mkdir(parents=True, exist_ok=True)
 
@@ -102,29 +99,11 @@ def sha256(path):
 
 release = destination / f'codeon-shipping-rules-{version}.zip'
 source = destination / f'codeon-shipping-rules-{version}-source.zip'
-manifest = destination / 'update.json'
 archive(release)
 archive(source, source=True)
 if release.stat().st_size > 1_500_000:
     raise SystemExit('Install ZIP exceeds the 1.5 MB release budget.')
 
-# WordPress reads this from the latest release to offer and verify automatic updates.
-manifest.write_text(json.dumps({
-    'slug': 'codeon-shipping-rules',
-    'name': header(bootstrap, 'Plugin Name'),
-    'version': version,
-    'package': f'{update_uri}/releases/download/v{version}/{release.name}',
-    'sha256': sha256(release),
-    'requires': header(bootstrap, 'Requires at least'),
-    'requires_php': header(bootstrap, 'Requires PHP'),
-    'tested': header(readme, 'Tested up to'),
-    'released': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-    'sections': {
-        'description': to_html(readme_section('Description')),
-        'changelog': to_html(readme_section('Changelog')),
-    },
-}, indent=2, ensure_ascii=False) + '\n')
-
-sums = ''.join(f'{sha256(path)}  {path.name}\n' for path in [release, source, manifest])
+sums = ''.join(f'{sha256(path)}  {path.name}\n' for path in [release, source])
 (destination / 'SHA256SUMS.txt').write_text(sums)
 print(sums, end='')

@@ -21,6 +21,8 @@ final class ShippingTexts
                 continue;
             }
             $key = self::key($id, $field);
+            // WPML's documented string-registration hook.
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
             do_action('wpml_register_single_string', self::GROUP, $key, $text);
             if (function_exists('pll_register_string')) {
                 pll_register_string($key, $text, self::GROUP);
@@ -33,6 +35,8 @@ final class ShippingTexts
         if ($text === '') {
             return '';
         }
+        // WPML's documented string-translation filter.
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
         $translated = apply_filters('wpml_translate_single_string', $text, self::GROUP, self::key($id, $field));
         if (function_exists('pll__')) {
             $translated = pll__((string) $translated);

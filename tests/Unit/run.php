@@ -9,7 +9,6 @@ use CodeOn\ShippingRules\Rules\Diagnostics;
 use CodeOn\ShippingRules\Rules\Evaluator;
 use CodeOn\ShippingRules\Rules\Schema;
 use CodeOn\ShippingRules\Rules\ValidationMessages;
-use CodeOn\ShippingRules\Updates\GitHubUpdater;
 use CodeOn\ShippingRules\WooCommerce\RateLabel;
 
 spl_autoload_register(static function (string $class): void {
@@ -437,32 +436,5 @@ equal('Zero-cost rate keeps its title unless the method asks for the label', 'St
     RateLabel::compose('Standard', 'Free', ['label' => 'Free', 'label_on_zero' => false], ['available' => true, 'cost' => '0.00', 'free' => false]));
 equal('An empty free label never changes the title', 'Standard',
     RateLabel::compose('Standard', '', $appendOnZero, ['available' => true, 'cost' => '0', 'free' => true]));
-
-$updateUri = 'https://github.com/Samsiani/codeon-shipping-rules';
-$manifest = [
-    'slug' => 'codeon-shipping-rules',
-    'name' => 'CodeOn Shipping Rules for WooCommerce',
-    'version' => '1.2.3',
-    'package' => $updateUri . '/releases/download/v1.2.3/codeon-shipping-rules-1.2.3.zip',
-    'sha256' => str_repeat('ab', 32),
-    'requires' => '6.8',
-    'requires_php' => '8.1',
-    'tested' => '7.1',
-    'released' => '2026-01-01T00:00:00Z',
-    'sections' => ['changelog' => '<ul><li>Fix</li></ul>', 'bad' => ['not', 'text']],
-];
-$release = GitHubUpdater::validate($manifest, $updateUri);
-equal('Release manifest yields the version and package', ['1.2.3', $manifest['package']], [$release['version'] ?? null, $release['package'] ?? null]);
-equal('Release manifest keeps only text sections', ['changelog'], array_keys($release['sections'] ?? []));
-foreach ([
-    'another repository' => ['package' => 'https://github.com/someone/else/releases/download/v1.2.3/codeon-shipping-rules-1.2.3.zip'],
-    'a tag that differs from the version' => ['version' => '1.2.4'],
-    'a malformed checksum' => ['sha256' => 'not-a-checksum'],
-    'another plugin' => ['slug' => 'other-plugin'],
-    'a non-numeric version' => ['version' => '1.2.3-beta', 'package' => $updateUri . '/releases/download/v1.2.3-beta/codeon-shipping-rules-1.2.3-beta.zip'],
-] as $case => $override) {
-    equal('Release manifest pointing to ' . $case . ' is ignored', null, GitHubUpdater::validate($override + $manifest, $updateUri));
-}
-equal('A missing manifest is ignored', null, GitHubUpdater::validate(null, $updateUri));
 
 echo sprintf("Passed %d rule, configuration, arithmetic, and import assertions.\n", $passed);

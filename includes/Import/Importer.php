@@ -85,7 +85,7 @@ final class Importer
 
     private function csv(string $content, bool $flexible): array
     {
-        // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations -- CSV is processed through a temporary PHP stream with no caller-controlled path.
+        // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- CSV is processed through a temporary PHP stream (php://temp) with no caller-controlled path; WP_Filesystem has no stream API.
         $file = fopen('php://temp', 'w+b');
         fwrite($file, $content);
         rewind($file);
@@ -124,7 +124,7 @@ final class Importer
             return [array_values($grouped), $flexible];
         } finally {
             fclose($file);
-            // phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations
+            // phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose
         }
     }
 

@@ -138,6 +138,8 @@ final class CatalogPlugin
         public readonly array $products,
         /** Free plugin: installs in one click from codeon.ge, no license key. */
         public readonly bool $free = false,
+        /** Listed on WordPress.org under `pluginSlug`, so WordPress itself can install it. */
+        public readonly bool $wporg = false,
     ) {
     }
 
@@ -181,6 +183,7 @@ final class CatalogPlugin
             ],
             products: $products,
             free: (bool) ($data['free'] ?? false),
+            wporg: (bool) ($data['wporg'] ?? false),
         );
     }
 
@@ -211,6 +214,7 @@ final class CatalogPlugin
                 'bank'       => $p->bank,
             ], $this->products),
             'free'           => $this->free,
+            'wporg'          => $this->wporg,
         ];
     }
 }

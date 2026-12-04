@@ -527,6 +527,8 @@ final class Api
             throw new \RuntimeException('WooCommerce could not update the shipping method.');
         }
         if ($rows) {
+            // WooCommerce's own hook, fired exactly as WooCommerce fires it when a method is switched on or off.
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
             do_action('woocommerce_shipping_zone_method_status_toggled', $id, ShippingMethod::ID, $zoneId, $enabled);
             \WC_Cache_Helper::get_transient_version('shipping', true);
             \WC_Cache_Helper::invalidate_cache_group('shipping_zones');

@@ -28,6 +28,28 @@ final class CatalogClient
     public const TTL = 6 * HOUR_IN_SECONDS;
 
     /**
+     * Set once an administrator clicks "Show CodeOn plugins" (or
+     * Refresh) on CodeOn → Extensions. Until then a links-only copy
+     * (a WordPress.org build) never contacts codeon.ge.
+     */
+    public const CONSENT_OPTION = 'codeon_framework_catalog_consent';
+
+    /**
+     * Whether this copy may contact codeon.ge. Copies that install
+     * plugins themselves (paid plugins, licensed through codeon.ge)
+     * always may; a links-only copy only after the admin opted in.
+     */
+    public static function mayContact(): bool
+    {
+        return ExtensionsTab::canInstall() || get_option(self::CONSENT_OPTION) === '1';
+    }
+
+    public static function giveConsent(): void
+    {
+        update_option(self::CONSENT_OPTION, '1', false);
+    }
+
+    /**
      * Fetch the catalog. Falls through cache → HTTP → stale-cache
      * fallback. Returns `null` only when both the cache is empty
      * AND the HTTP call fails — at that point the UI shows an empty
@@ -40,6 +62,10 @@ final class CatalogClient
             if ($cached !== null) {
                 return $cached;
             }
+        }
+
+        if (!self::mayContact()) {
+            return null;
         }
 
         $fresh = $this->fetchRemote();
@@ -76,18 +102,22 @@ final class CatalogClient
 
     private function fetchRemote(): ?Catalog
     {
-        $url = add_query_arg(
-            [
+        // Older frameworks don't send include_free, so codeon.ge only
+        // lists free plugins to copies that can install them.
+        $args = ['include_free' => '1'];
+        if (ExtensionsTab::canInstall()) {
+            // Only copies that install plugins themselves send the site
+            // and its versions. A WordPress.org build (links only) sends
+            // nothing about the site: the directory bans tracking
+            // without consent.
+            $args = [
                 'wp_version'  => get_bloginfo('version'),
                 'php_version' => PHP_VERSION,
                 'wc_version'  => defined('WC_VERSION') ? WC_VERSION : '',
                 'site_url'    => home_url(),
-                // Older frameworks don't send this, so codeon.ge only
-                // lists free plugins to copies that can install them.
-                'include_free' => '1',
-            ],
-            self::ENDPOINT
-        );
+            ] + $args;
+        }
+        $url = add_query_arg($args, self::ENDPOINT);
 
         $response = wp_remote_get($url, [
             'timeout' => 8,

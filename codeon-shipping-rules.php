@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: CodeOn Shipping Rules for WooCommerce
+ * Plugin Name: CodeOn Shipping Rules
  * Description: Configure table-rate shipping, simulate shipping quotes, and safely publish changes.
- * Version: 1.0.7
+ * Version: 1.1.0
  * Requires at least: 6.8
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -13,7 +13,6 @@
  * Author: CodeOn
  * Author URI: https://codeon.ge/
  * License: GPL-2.0-or-later
- * Update URI: https://github.com/Samsiani/codeon-shipping-rules
  */
 
 declare(strict_types=1);
@@ -21,8 +20,7 @@ declare(strict_types=1);
 defined('ABSPATH') || exit;
 
 define('CODEON_SHIPPING_RULES_FILE', __FILE__);
-define('CODEON_SHIPPING_RULES_VERSION', '1.0.7');
-define('CODEON_SHIPPING_RULES_UPDATE_URI', 'https://github.com/Samsiani/codeon-shipping-rules');
+define('CODEON_SHIPPING_RULES_VERSION', '1.1.0');
 
 if (!is_file(__DIR__ . '/vendor/autoload_packages.php')) {
     add_action('admin_notices', static function (): void {

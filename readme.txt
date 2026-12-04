@@ -1,11 +1,11 @@
-=== CodeOn Shipping Rules for WooCommerce ===
-Contributors: samsiani
+=== CodeOn Shipping Rules ===
+Contributors: codeon
 Tags: woocommerce, shipping, table rates, delivery, weight
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 8.1
 Requires Plugins: woocommerce
-Stable tag: 1.0.7
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ CodeOn Shipping Rules calculates and displays shipping options with local, merch
 == Installation ==
 
 1. Install and activate WooCommerce.
-2. Upload the CodeOn Shipping Rules ZIP in Plugins → Add New Plugin → Upload Plugin.
+2. In Plugins → Add New Plugin, search for "CodeOn Shipping Rules", then click Install Now and Activate.
 3. Open CodeOn → Shipping Rules. Choose an existing WooCommerce shipping zone and add a method.
 4. Add at least one rule, save as a draft and run the simulator.
 5. Publish the draft, then enable the method. Verify the result using a destination in that zone.
@@ -57,9 +57,30 @@ Rules and revisions are retained so you can recover the configuration by reinsta
 
 = How does the plugin update? =
 
-WordPress checks the latest GitHub release and installs new versions automatically, after checking the download against the checksum published with the release. To keep updates manual, add `define( 'CODEON_SHIPPING_RULES_AUTO_UPDATE', false );` to `wp-config.php`. Updates then appear in Dashboard → Updates as usual.
+Like any plugin from WordPress.org: new versions appear in Dashboard → Updates.
+
+= I installed the plugin from GitHub before. What changes? =
+
+Version 1.1.0 reaches those sites through the GitHub updater one last time. It removes that updater, so every later update comes from WordPress.org. Your rules and settings stay.
+
+== External services ==
+
+The plugin connects to one outside service: the CodeOn catalog at codeon.ge. It uses the catalog to list the CodeOn plugins on CodeOn → Extensions.
+
+* **When:** nothing is requested until an administrator clicks "Show CodeOn plugins" on CodeOn → Extensions. After that, when an administrator opens that page, at most once every 6 hours (the answer is cached).
+* **What is sent:** a request to `https://codeon.ge/api/v1/catalog`. It carries no information about your site, its customers or its orders.
+* **What comes back:** the list of CodeOn plugins (names, short descriptions, links, prices).
+* Terms of use: https://codeon.ge/terms
+* Privacy policy: https://codeon.ge/privacy
+
+Shipping quotes, rules and the simulator all run on your own site.
 
 == Changelog ==
+
+= 1.1.0 =
+* First release on WordPress.org. Updates now come from WordPress.org instead of GitHub releases.
+* CodeOn → Extensions now links to the other CodeOn plugins instead of installing them from codeon.ge.
+* The plugin is listed as "CodeOn Shipping Rules".
 
 = 1.0.7 =
 * Updates: Dashboard → Updates always asks GitHub for the latest release, and "Check again" runs a fresh check even right after the previous one, so a new release shows up immediately.
