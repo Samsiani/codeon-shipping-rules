@@ -14,6 +14,7 @@ if (!defined('CODEON_SHIPPING_RULES_DELETE_DATA') || !CODEON_SHIPPING_RULES_DELE
 $codeon_sr_clean = static function (): void {
     global $wpdb;
     $pattern = $wpdb->esc_like('codeon_sr_') . '%';
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- uninstall: finds every option of this plugin by prefix.
     $options = $wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $pattern));
     foreach ($options as $option) {
         delete_option($option);

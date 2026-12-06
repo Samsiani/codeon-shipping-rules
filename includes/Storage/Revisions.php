@@ -147,6 +147,7 @@ final class Revisions
         $key = $this->key($id);
 
         if ($old['draft_version'] === 0) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- atomic first write (INSERT IGNORE): two editors cannot both create the draft.
             $rows = $wpdb->query($wpdb->prepare(
                 "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
                 $key,
@@ -160,6 +161,7 @@ final class Revisions
         }
 
         // Compare the stored generation and update in one database operation.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- compare-and-swap on the option row; update_option() cannot express it.
         $rows = $wpdb->update(
             $wpdb->options,
             ['option_value' => maybe_serialize($next)],
@@ -201,6 +203,7 @@ final class Revisions
         }
         global $wpdb;
         $prefix = $wpdb->esc_like('codeon_sr_snapshot_' . $id . '_') . '%';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- finds this method's snapshot options by prefix; they are deleted right after.
         $names = $wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $prefix));
         foreach ($names as $name) {
             delete_option($name);

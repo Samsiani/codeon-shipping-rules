@@ -391,6 +391,7 @@ final class Api
         global $wpdb;
         $zoneId = (int) $zone->get_id();
         $lock = 'codeon-shipping-rules-import-' . md5($wpdb->options . ':' . $zoneId);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one import per zone at a time: a MySQL named lock, nothing to cache.
         if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock)) !== 1) {
             throw new Conflict(__('Another import is running in this zone. Try again shortly.', 'codeon-shipping-rules'));
         }
@@ -423,6 +424,7 @@ final class Api
             }
             throw $error;
         } finally {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- releases the named lock taken above.
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
 
@@ -516,6 +518,7 @@ final class Api
     {
         global $wpdb;
         // WooCommerce's zone methods REST controller uses this table and hook.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- WooCommerce has no API to toggle one method; its caches are invalidated right below.
         $rows = $wpdb->update(
             $wpdb->prefix . 'woocommerce_shipping_zone_methods',
             ['is_enabled' => (int) $enabled],
