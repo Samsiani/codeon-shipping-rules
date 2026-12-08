@@ -2,7 +2,7 @@
 Contributors: codeon
 Tags: woocommerce, shipping, table rates, delivery, weight
 Requires at least: 6.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Requires Plugins: woocommerce
 Stable tag: 1.1.0
@@ -79,6 +79,7 @@ Shipping quotes, rules and the simulator all run on your own site.
 
 = 1.1.0 =
 * First release on WordPress.org. Updates now come from WordPress.org instead of GitHub releases.
+* Tested with WordPress 7.2 and PHP 8.6.
 * CodeOn → Extensions now links to the other CodeOn plugins instead of installing them from codeon.ge.
 * The plugin is listed as "CodeOn Shipping Rules".
 
