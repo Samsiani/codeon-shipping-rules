@@ -89,10 +89,9 @@ final class Bootstrap
 
     private static function isCurrentPluginAdminPage(string $slug): bool
     {
-        if (!is_admin()) {
-            return false;
-        }
-        $page = isset($_GET['page']) ? (string) $_GET['page'] : '';
-        return $page === $slug;
+        // WordPress sets $plugin_page (sanitised from ?page=) on admin
+        // screens before admin_notices fires.
+        global $plugin_page;
+        return is_admin() && is_string($plugin_page) && $plugin_page === $slug;
     }
 }

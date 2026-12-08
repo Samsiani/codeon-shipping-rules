@@ -413,3 +413,20 @@
   gap: var(--codeon-space-2);
   margin-top: 4px;
 }
+
+/* Links-only copies: ask before loading the catalog from codeon.ge. */
+.codeon-extensions-consent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--codeon-space-4, 16px);
+  max-width: 720px;
+  padding: var(--codeon-space-4, 16px) var(--codeon-space-6, 24px);
+  border: 1px solid var(--codeon-border, #dcdcde);
+  border-radius: 8px;
+  background: var(--codeon-surface, #fff);
+}
+.codeon-extensions-consent p {
+  flex: 1 1 260px;
+  margin: 0;
+}
