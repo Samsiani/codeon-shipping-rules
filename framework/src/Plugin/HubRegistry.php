@@ -7,6 +7,7 @@ namespace CodeOn\Framework\Plugin;
 use CodeOn\Framework\Admin\Page;
 use CodeOn\Framework\Extensions\CatalogClient;
 use CodeOn\Framework\Extensions\ExtensionsTab;
+use CodeOn\Framework\Extensions\InstallActions;
 use CodeOn\Framework\Extensions\InstallController;
 use CodeOn\Framework\License\LicenseClient;
 use CodeOn\Framework\Logging\Logger;
@@ -41,6 +42,15 @@ final class HubRegistry
     public const FILTER_TOPLEVEL_CONFIG = 'codeon/hub/toplevel_config';
     /** Filter: return false to suppress the framework's default Extensions submenu. */
     public const FILTER_DEFAULT_EXTENSIONS = 'codeon/hub/default_extensions_enabled';
+
+    /**
+     * This class's name in the shared (unrenamed) framework. A
+     * WordPress.org build of a free plugin renames the framework's
+     * namespace so it never mixes with the copies paid plugins share;
+     * the concatenation keeps the build's rename from touching this
+     * string. See {@see menuPriority()}.
+     */
+    private const SHARED_CLASS = 'CodeOn' . '\\Framework\\Plugin\\HubRegistry';
 
     /**
      * @var array<string, array{manifest: Manifest, page: Page}>
@@ -91,7 +101,7 @@ final class HubRegistry
             // so submenu order is deterministic. Plugins must finish
             // calling `Bootstrap::register()` before priority 8 fires
             // — i.e. inside `plugins_loaded` / `init` (default 10).
-            add_action('admin_menu', [self::class, 'drainAndRender'], 8);
+            add_action('admin_menu', [self::class, 'drainAndRender'], self::menuPriority());
             self::$hookInstalled = true;
         }
 
@@ -110,11 +120,13 @@ final class HubRegistry
      */
     private static function ensureSharedServices(): void
     {
-        $catalog = new CatalogClient();
-        $logger  = new Logger('codeon-hub');
-        $license = new LicenseClient($logger);
+        if (ExtensionsTab::canInstall()) {
+            $catalog = new CatalogClient();
+            $logger  = new Logger('codeon-hub');
+            $license = new LicenseClient($logger);
 
-        (new InstallController($catalog, $license))->register();
+            (new InstallController($catalog, $license))->register();
+        }
 
         // Enqueue Extensions tab assets only on the Extensions
         // submenu page. The hookSuffix WordPress hands back when
@@ -208,7 +220,12 @@ final class HubRegistry
 
         $config = self::resolveTopLevelConfig($group);
 
-        // Top-level menu — created exactly once per group.
+        // Top-level menu — created exactly once per group, and not at
+        // all when another copy of the framework already created it
+        // (a renamed WordPress.org copy next to the shared one).
+        if (!isset(self::$topLevelRegistered[$group]) && self::pageExists(self::TOP_LEVEL_SLUG, '')) {
+            self::$topLevelRegistered[$group] = true;
+        }
         if (!isset(self::$topLevelRegistered[$group])) {
             $dashboardCallback = $config['dashboardCallback'];
             if (!is_callable($dashboardCallback)) {
@@ -296,6 +313,10 @@ final class HubRegistry
      */
     private static function registerDefaultExtensionsSubmenu(): void
     {
+        if (self::pageExists(self::EXTENSIONS_SLUG, self::TOP_LEVEL_SLUG)) {
+            // Another copy of the framework already added Extensions.
+            return;
+        }
         $hookSuffix = add_submenu_page(
             self::TOP_LEVEL_SLUG,
             __('CodeOn Plugins', 'codeon-framework'),
@@ -316,14 +337,17 @@ final class HubRegistry
             wp_die(esc_html__('You do not have permission to access this page.', 'codeon-framework'));
         }
 
-        // Honour `?codeon_refresh=1` from the toolbar's "Refresh"
-        // button — flush the cache, then redirect to the same page
-        // without the param so a refresh-on-reload doesn't loop.
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        if (isset($_GET['codeon_refresh']) && (string) $_GET['codeon_refresh'] === '1') {
+        // The toolbar's Refresh link / the "Show CodeOn plugins" button
+        // (nonce-protected, see ExtensionsTab::REFRESH_NONCE): the admin
+        // asked for the list, so record that, flush the cached catalog,
+        // then redirect without the flag so reloading doesn't loop.
+        if (
+            isset($_GET['codeon_refresh'], $_GET['_wpnonce'])
+            && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'])), ExtensionsTab::REFRESH_NONCE)
+        ) {
+            CatalogClient::giveConsent();
             (new CatalogClient())->flush();
-            $url = remove_query_arg('codeon_refresh');
-            wp_safe_redirect($url);
+            wp_safe_redirect(remove_query_arg(['codeon_refresh', '_wpnonce']));
             exit;
         }
 
@@ -381,15 +405,36 @@ final class HubRegistry
             $ver,
             true
         );
-        wp_localize_script(
-            'codeon-framework-extensions',
-            'CodeOnFramework',
-            [
-                'i18n' => [
-                    'installModalTitle' => __('Install %s', 'codeon-framework'),
-                ],
-            ]
-        );
+        if (ExtensionsTab::canInstall()) {
+            InstallActions::enqueueScript($base, $ver);
+        }
+    }
+
+    /**
+     * The shared framework hooks its menu at `admin_menu` priority 8;
+     * a renamed WordPress.org copy waits until 9, so the shared copy
+     * always creates the CodeOn menu and Extensions page first and the
+     * renamed copy only adds its own submenu beside them.
+     */
+    private static function menuPriority(): int
+    {
+        // Always 8 in this repo; the 9 only happens after the build renames the namespace.
+        // @phpstan-ignore-next-line
+        return self::class === self::SHARED_CLASS ? 8 : 9;
+    }
+
+    /**
+     * Whether WordPress already has this admin page — added by
+     * another copy of the framework earlier on `admin_menu`.
+     * `$parent === ''` checks a top-level menu.
+     */
+    private static function pageExists(string $slug, string $parent): bool
+    {
+        if (!function_exists('get_plugin_page_hookname')) {
+            return false;
+        }
+        $hook = get_plugin_page_hookname($slug, $parent);
+        return isset($GLOBALS['_registered_pages'][$hook]);
     }
 
     private static ?string $extensionsHookSuffix = null;
@@ -434,17 +479,11 @@ final class HubRegistry
      */
     private static function frameworkPackageUrl(): string
     {
-        $packageDir = dirname(__DIR__, 2);
-        $contentDir = WP_CONTENT_DIR;
-        $contentUrl = content_url();
-        if (str_starts_with($packageDir, $contentDir)) {
-            $relative = substr($packageDir, strlen($contentDir));
-            return trailingslashit($contentUrl . $relative);
-        }
-        $fallback = (string) apply_filters(
-            'codeon/admin/assets_url',
-            content_url('/plugins/codeon-framework/')
-        );
-        return trailingslashit($fallback);
+        // plugin_dir_url() of a file in the package root is the package's
+        // URL wherever the host plugin lives (plugins/, mu-plugins/, a
+        // custom WP_PLUGIN_DIR). The filter lets an unusual install
+        // override it.
+        $url = plugin_dir_url(dirname(__DIR__, 2) . '/composer.json');
+        return trailingslashit((string) apply_filters('codeon/admin/assets_url', $url));
     }
 }

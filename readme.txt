@@ -2,10 +2,10 @@
 Contributors: samsiani
 Tags: woocommerce, shipping, table rates, delivery, weight
 Requires at least: 6.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Requires Plugins: woocommerce
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -60,6 +60,11 @@ Rules and revisions are retained so you can recover the configuration by reinsta
 WordPress checks the latest GitHub release and installs new versions automatically, after checking the download against the checksum published with the release. To keep updates manual, add `define( 'CODEON_SHIPPING_RULES_AUTO_UPDATE', false );` to `wp-config.php`. Updates then appear in Dashboard → Updates as usual.
 
 == Changelog ==
+
+= 1.0.8 =
+* Tested with WordPress 7.2 and PHP 8.6.
+* The update details show the WordPress version the plugin was tested with.
+* Updated the shared CodeOn framework to 0.3.29: CodeOn → Extensions lists the free CodeOn plugins and installs them.
 
 = 1.0.7 =
 * Updates: Dashboard → Updates always asks GitHub for the latest release, and "Check again" runs a fresh check even right after the previous one, so a new release shows up immediately.

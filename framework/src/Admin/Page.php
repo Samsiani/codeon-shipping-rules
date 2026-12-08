@@ -226,7 +226,9 @@ final class Page
 
     private function activeTab(): Tab
     {
-        $requested = isset($_GET['tab']) ? sanitize_key((string) $_GET['tab']) : '';
+        // Read-only: only picks which settings tab to display; nothing is saved.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $requested = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : '';
         foreach ($this->tabs as $tab) {
             if ($tab->slug() === $requested) {
                 return $tab;
@@ -283,10 +285,15 @@ final class Page
      */
     private function isOurPost(): bool
     {
+        // Routing only: picks which co-installed plugin handles this form.
+        // That plugin then checks capability + nonce (guardWriteRequest)
+        // before it reads anything else.
+        // phpcs:disable WordPress.Security.NonceVerification.Missing
         if (!isset($_POST['codeon_plugin_slug'])) {
             return true; // legacy form, can't discriminate
         }
-        $posted = sanitize_key((string) wp_unslash($_POST['codeon_plugin_slug']));
+        $posted = sanitize_key(wp_unslash($_POST['codeon_plugin_slug']));
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
         return $posted === $this->manifest->slug;
     }
 

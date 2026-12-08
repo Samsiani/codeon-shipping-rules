@@ -16,7 +16,7 @@ final class NonceGate
     public static function verifyOrDie(string $action, string $nonceField = '_wpnonce'): void
     {
         $nonce = isset($_REQUEST[$nonceField])
-            ? (string) wp_unslash($_REQUEST[$nonceField])
+            ? sanitize_text_field(wp_unslash($_REQUEST[$nonceField]))
             : '';
 
         if (!wp_verify_nonce($nonce, $action)) {
@@ -31,7 +31,7 @@ final class NonceGate
     public static function verifyOrFalse(string $action, string $nonceField = '_wpnonce'): bool
     {
         $nonce = isset($_REQUEST[$nonceField])
-            ? (string) wp_unslash($_REQUEST[$nonceField])
+            ? sanitize_text_field(wp_unslash($_REQUEST[$nonceField]))
             : '';
         return (bool) wp_verify_nonce($nonce, $action);
     }

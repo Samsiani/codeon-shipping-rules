@@ -159,6 +159,7 @@ final class UpdateChecker
             'download_link' => (string) ($manifest['download_url'] ?? ''),
             'requires'      => $this->minWp,
             'requires_php'  => $this->minPhp,
+            'tested'        => (string) ($manifest['tested'] ?? ''),
             'icons'         => $assets['icons'],
             'banners'       => $assets['banners'],
             'sections'      => [
