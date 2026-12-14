@@ -83,6 +83,11 @@ Shipping quotes, rules and the simulator all run on your own site.
 * CodeOn → Extensions now links to the other CodeOn plugins instead of installing them from codeon.ge.
 * The plugin is listed as "CodeOn Shipping Rules".
 
+= 1.0.8 =
+* Tested with WordPress 7.2 and PHP 8.6.
+* The update details show the WordPress version the plugin was tested with.
+* Updated the shared CodeOn framework to 0.3.29.
+
 = 1.0.7 =
 * Updates: Dashboard → Updates always asks GitHub for the latest release, and "Check again" runs a fresh check even right after the previous one, so a new release shows up immediately.
 
