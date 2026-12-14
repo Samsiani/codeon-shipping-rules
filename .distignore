@@ -1,3 +1,4 @@
 # Left out of the WordPress.org build (framework/bin/wporg-build.php).
 dist
 README.md
+.wordpress-org

@@ -1,0 +1,179 @@
+name: Deploy to WordPress.org
+
+# Pushing a tag vX.Y.Z builds the WordPress.org copy of the plugin
+# (framework/bin/wporg-build.php) and commits it to the plugin's
+# SVN repository: trunk/, tags/X.Y.Z/ and the directory artwork from
+# .wordpress-org/ into assets/.
+#
+# The same tag also runs ci.yml, which publishes the GitHub release.
+# Copies installed before the WordPress.org listing (1.0.x) update from
+# GitHub releases; 1.1.0 has no GitHub updater, so after that one update
+# they get every later version from WordPress.org.
+#
+# Run it by hand (Actions → Deploy to WordPress.org → Run workflow):
+#   - as is: builds the ZIP only, as a downloadable artifact, without
+#     touching SVN;
+#   - with "Assets only" ticked: commits .wordpress-org/ (banners, icons,
+#     screenshot-N.png) to SVN assets/ and nothing else, so the plugin
+#     page's artwork and screenshots change without a new version.
+#
+# Needs repository secrets SVN_USERNAME (codeon) and SVN_PASSWORD (the
+# SVN password from profiles.wordpress.org → Account & Security).
+# Only the pushed tag name is external input; it is passed through env:,
+# never interpolated into run: code.
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      assets_only:
+        description: 'Assets only: upload .wordpress-org/ (banners, icons, screenshots) to WordPress.org, no build'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wporg-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_dispatch' || !inputs.assets_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SLUG: codeon-shipping-rules
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The runner's own PHP; no third-party action runs in this job,
+      # which later holds the SVN password.
+      - name: Check PHP
+        run: |
+          set -euo pipefail
+          php --version
+          php -r 'exit(version_compare(PHP_VERSION, "8.1", ">=") && class_exists("ZipArchive") ? 0 : 1);' \
+            || { sudo apt-get update -qq && sudo apt-get install -y -qq php-zip > /dev/null; }
+
+      - name: Check the version numbers agree
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          header=$(sed -n 's/^ \* Version: *//p' "$SLUG.php" | head -1)
+          constant=$(sed -n "s/^define('CODEON_SHIPPING_RULES_VERSION', '\(.*\)');/\1/p" "$SLUG.php")
+          stable=$(sed -n 's/^Stable tag: *//p' readme.txt)
+          echo "header=$header constant=$constant readme=$stable"
+          if [ "$header" != "$constant" ] || [ "$header" != "$stable" ]; then
+            echo "::error::The plugin header, CODEON_SHIPPING_RULES_VERSION and the readme Stable tag must be the same version."
+            exit 1
+          fi
+          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "v$header" ]; then
+            echo "::error::Tag $REF_NAME does not match the plugin version $header."
+            exit 1
+          fi
+          echo "VERSION=$header" >> "$GITHUB_ENV"
+
+      - name: Build the WordPress.org copy
+        run: |
+          php framework/bin/wporg-build.php \
+            --plugin=. \
+            --framework=framework \
+            --slug="$SLUG" \
+            --prefix='CodeOn\ShippingRules\Vendor' \
+            --out="$RUNNER_TEMP/wporg"
+
+      - name: Keep the ZIP as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.SLUG }}-${{ env.VERSION }}
+          path: ${{ runner.temp }}/wporg/${{ env.SLUG }}.zip
+
+      - name: Commit to WordPress.org SVN
+        if: github.ref_type == 'tag'
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SVN_USERNAME" ] || [ -z "$SVN_PASSWORD" ]; then
+            echo "::error::Add the SVN_USERNAME and SVN_PASSWORD repository secrets first."
+            exit 1
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq subversion > /dev/null
+
+          SVN_URL="https://plugins.svn.wordpress.org/$SLUG"
+          SVN_DIR="$RUNNER_TEMP/svn"
+          if svn ls "$SVN_URL/tags/$VERSION" > /dev/null 2>&1; then
+            echo "::error::tags/$VERSION already exists on WordPress.org. Raise the version number."
+            exit 1
+          fi
+
+          svn checkout --depth immediates "$SVN_URL" "$SVN_DIR"
+          cd "$SVN_DIR"
+          svn update --set-depth infinity trunk assets
+
+          rsync -rc --delete --exclude .wporg-build "$RUNNER_TEMP/wporg/$SLUG/" trunk/
+          mkdir -p assets
+          rsync -rc --delete "$GITHUB_WORKSPACE/.wordpress-org/" assets/
+
+          svn add --force trunk assets > /dev/null
+          svn status | awk '/^!/ {print $2}' | xargs -r svn delete
+          for f in assets/*.png; do [ -e "$f" ] && svn propset -q svn:mime-type image/png "$f"; done
+          for f in assets/*.svg; do [ -e "$f" ] && svn propset -q svn:mime-type image/svg+xml "$f"; done
+          svn copy -q trunk "tags/$VERSION"
+
+          svn status
+          svn commit -m "Release $VERSION" --non-interactive --no-auth-cache \
+            --username "$SVN_USERNAME" --password "$SVN_PASSWORD"
+
+  # Run by hand with "Assets only": the plugin page's artwork and
+  # screenshots, without a new version. trunk/ and tags/ are untouched.
+  assets:
+    if: github.event_name == 'workflow_dispatch' && inputs.assets_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SLUG: codeon-shipping-rules
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Commit .wordpress-org/ to WordPress.org SVN assets/
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SVN_USERNAME" ] || [ -z "$SVN_PASSWORD" ]; then
+            echo "::error::Add the SVN_USERNAME and SVN_PASSWORD repository secrets first."
+            exit 1
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq subversion > /dev/null
+
+          SVN_DIR="$RUNNER_TEMP/svn"
+          svn checkout --depth immediates "https://plugins.svn.wordpress.org/$SLUG" "$SVN_DIR"
+          cd "$SVN_DIR"
+          svn update --set-depth infinity assets
+
+          rsync -rc --delete "$GITHUB_WORKSPACE/.wordpress-org/" assets/
+          svn add --force assets > /dev/null
+          svn status assets | awk '/^!/ {print $2}' | xargs -r svn delete
+          for f in assets/*.png; do [ -e "$f" ] && svn propset -q svn:mime-type image/png "$f"; done
+          for f in assets/*.svg; do [ -e "$f" ] && svn propset -q svn:mime-type image/svg+xml "$f"; done
+
+          svn status assets
+          if [ -z "$(svn status assets)" ]; then
+            echo "assets/ already matches .wordpress-org/. Nothing to commit."
+            exit 0
+          fi
+          svn commit assets -m "Update plugin page artwork and screenshots" --non-interactive --no-auth-cache \
+            --username "$SVN_USERNAME" --password "$SVN_PASSWORD"
